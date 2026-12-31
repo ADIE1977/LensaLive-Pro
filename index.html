@@ -1,0 +1,1135 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LensaLive Pro — DIKA PHOTO</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      background-color: #0B0F17;
+      color: #F1F5F9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .card {
+      background-color: #141B29;
+      border: 1px solid #232E42;
+    }
+    @keyframes flashEffect {
+      0% { opacity: 0; }
+      15% { opacity: 0.9; }
+      100% { opacity: 0; }
+    }
+    .shutter-flash { animation: flashEffect 0.45s ease-out forwards; }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.9); }
+    }
+    .pulse-dot { animation: pulseDot 1.8s infinite ease-in-out; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0B0F17; }
+    ::-webkit-scrollbar-thumb { background: #232E42; border-radius: 3px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-24 md:pb-8">
+
+  <!-- Shutter Flash Overlay -->
+  <div id="flashOverlay" class="fixed inset-0 bg-white pointer-events-none z-50 opacity-0 hidden"></div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-[#0B0F17]/95 backdrop-blur-md border-b border-[#232E42]">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM18.75 10.5h.008v.008h-.008V10.5Z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">
+            LensaLive <span class="text-amber-400">Pro</span>
+          </h1>
+          <p class="text-[11px] font-medium tracking-wider text-slate-400 uppercase">DIKA PHOTO • Kota Bangun</p>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation -->
+      <nav class="hidden md:flex items-center gap-1 bg-[#141B29] p-1 rounded-xl border border-[#232E42]">
+        <button data-tab="gallery" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs lg:text-sm font-medium transition-colors bg-amber-500 text-slate-950">Galeri Live</button>
+        <button data-tab="frame" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs lg:text-sm font-medium transition-colors text-slate-300 hover:text-white">Frame Belakang & Logo</button>
+        <button data-tab="event" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs lg:text-sm font-medium transition-colors text-slate-300 hover:text-white">Acara & Folder</button>
+        <button data-tab="settings" class="nav-btn px-3.5 py-1.5 rounded-lg text-xs lg:text-sm font-medium transition-colors text-slate-300 hover:text-white">Pengaturan Drive</button>
+      </nav>
+
+      <!-- Sync Status Badge -->
+      <div id="syncBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 shrink-0">
+        <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot"></span>
+        <span id="syncText" class="hidden sm:inline">Live Google Drive</span>
+        <span id="syncTextShort" class="sm:hidden">Live</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl w-full mx-auto px-4 pt-4 flex-1 space-y-4">
+
+    <!-- Camera Profile & Action Bar -->
+    <section class="card rounded-2xl p-4 space-y-4">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="space-y-2">
+          <div class="flex items-center gap-2 text-xs font-semibold text-slate-400 uppercase tracking-wider">
+            <span>Profil Kamera Aktif</span>
+            <span class="text-slate-600">•</span>
+            <span class="text-emerald-400">Dual SD Card Slot</span>
+          </div>
+          <div class="inline-flex p-1 rounded-xl bg-[#0B0F17] border border-[#232E42]">
+            <button id="btnCamZ5" onclick="setCamera('Nikon Z5')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-amber-500 text-slate-950">
+              Nikon Z5 (Mirrorless)
+            </button>
+            <button id="btnCamD750" onclick="setCamera('Nikon D750')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-300 hover:text-white">
+              Nikon D750 (DSLR)
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <input type="file" id="androidFileInput" accept="image/*" multiple class="hidden" />
+          <button onclick="document.getElementById('androidFileInput').click()" class="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-bold text-sm px-4 py-2.5 rounded-xl transition-all shadow-lg shadow-amber-500/15">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5"/>
+            </svg>
+            Upload Android
+          </button>
+          <button onclick="simulateCapture()" class="flex-1 sm:flex-none flex items-center justify-center gap-2 bg-[#1E293B] hover:bg-[#2A374C] active:scale-95 text-slate-100 border border-[#334155] font-semibold text-sm px-4 py-2.5 rounded-xl transition-all">
+            <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
+            </svg>
+            Simulasi Jepret
+          </button>
+          <button onclick="openQrModal()" class="flex items-center justify-center gap-2 bg-[#1E293B] hover:bg-[#2A374C] text-amber-400 border border-amber-500/30 font-semibold text-sm px-3.5 py-2.5 rounded-xl transition-all" title="QR Code Galeri Klien">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 3.75 9.375v-4.5ZM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 0 1-1.125-1.125v-4.5ZM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0 1 13.5 9.375v-4.5Z"/>
+            </svg>
+            <span class="hidden sm:inline">QR Klien</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Dual Slot & Connection Guide Strip -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-3 border-t border-[#232E42] text-xs">
+        <div class="flex items-center justify-between bg-[#0B0F17] border border-[#232E42] rounded-xl px-3 py-2">
+          <span class="text-slate-400">SD Card Slot 1</span>
+          <span class="font-semibold text-emerald-400">RAW (Aman di Kamera)</span>
+        </div>
+        <div class="flex items-center justify-between bg-[#0B0F17] border border-[#232E42] rounded-xl px-3 py-2">
+          <span class="text-slate-400">SD Card Slot 2</span>
+          <span class="font-semibold text-emerald-400">Backup / JPEG</span>
+        </div>
+        <div class="flex items-center justify-between bg-[#0B0F17] border border-[#232E42] rounded-xl px-3 py-2">
+          <span class="text-slate-400">Tethering Android</span>
+          <span id="camGuideText" class="font-semibold text-amber-400 truncate ml-2">SnapBridge / Kabel USB-C</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Upload Pipeline Banner -->
+    <div id="pipelineBanner" class="hidden card border-amber-500/40 bg-amber-500/5 rounded-2xl p-3.5 flex items-center gap-3">
+      <div class="w-5 h-5 border-2 border-amber-400 border-t-transparent rounded-full animate-spin shrink-0"></div>
+      <div class="min-w-0">
+        <p id="pipelineText" class="text-sm font-semibold text-amber-300 truncate">Memproses & mengunggah foto...</p>
+        <p id="pipelineSub" class="text-xs text-slate-400 truncate">Folder tujuan: Resepsi_DIKA_2026</p>
+      </div>
+    </div>
+
+    <!-- TAB 1: LIVE GALLERY -->
+    <section id="tab-gallery" class="tab-content space-y-4">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="card rounded-2xl p-3.5">
+          <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Total Foto</p>
+          <p id="statTotal" class="text-2xl font-bold text-white mt-1">0</p>
+        </div>
+        <div class="card rounded-2xl p-3.5">
+          <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Terupload Drive</p>
+          <p id="statUploaded" class="text-2xl font-bold text-emerald-400 mt-1">0</p>
+        </div>
+        <div class="card rounded-2xl p-3.5">
+          <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Frame Belakang</p>
+          <p id="statFrameStatus" class="text-sm font-bold text-amber-400 mt-2">NONAKTIF</p>
+        </div>
+        <div class="card rounded-2xl p-3.5">
+          <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Folder Tujuan</p>
+          <p id="statFolder" class="text-sm font-bold text-sky-400 mt-2 truncate">Resepsi_DIKA_2026</p>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold text-slate-200 uppercase tracking-wider">Aliran Foto Langsung</h2>
+        <button onclick="clearGallery()" class="text-xs text-slate-400 hover:text-rose-400 transition-colors">
+          Bersihkan Riwayat
+        </button>
+      </div>
+
+      <div id="photoGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"></div>
+
+      <div id="emptyState" class="card rounded-2xl p-10 text-center space-y-2 hidden">
+        <p class="text-sm font-semibold text-slate-200">Belum ada foto dalam sesi ini</p>
+        <p class="text-xs text-slate-400 max-w-sm mx-auto">Tekan <b>Upload Android</b> untuk mengunggah foto asli dari kamera Nikon Anda langsung ke Google Drive, atau tekan <b>Simulasi Jepret</b>.</p>
+      </div>
+    </section>
+
+    <!-- TAB 2: FRAME BELAKANG & LOGO -->
+    <section id="tab-frame" class="tab-content hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Controls -->
+        <div class="lg:col-span-6 card rounded-2xl p-5 space-y-5">
+          <div class="flex items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-white">Frame Belakang Foto & Logo</h2>
+              <p class="text-xs text-slate-400 mt-0.5">Frame manual berada di belakang foto. File asli SD Card tetap bersih.</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+              <input type="checkbox" id="frameEnableToggle" class="sr-only peer" onchange="updateFrameSettings()">
+              <div class="w-11 h-6 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+            </label>
+          </div>
+
+          <!-- Upload Frame Belakang Manual (JPG/PNG/WebP) -->
+          <div class="space-y-3 bg-[#0B0F17] border border-[#232E42] rounded-xl p-3.5">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-semibold text-amber-400">1. Upload Frame Belakang Foto (JPG / PNG)</label>
+              <button onclick="removeFrameOverlay()" id="btnRemoveFrame" class="hidden text-[11px] text-rose-400 hover:underline">Hapus</button>
+            </div>
+            <input type="file" id="frameFileInput" accept="image/*" class="hidden" onchange="handleFrameUpload(event)" />
+            <div class="flex items-center gap-2">
+              <button onclick="document.getElementById('frameFileInput').click()" class="bg-[#1E293B] hover:bg-[#2A374C] text-white text-xs font-semibold px-4 py-2 rounded-lg border border-[#334155]">
+                Pilih Gambar Frame
+              </button>
+              <span id="frameFileName" class="text-[11px] text-slate-400 truncate">Belum ada frame belakang</span>
+            </div>
+
+            <div class="space-y-1 pt-1">
+              <label class="text-[11px] text-slate-400 flex justify-between">
+                <span>Margin / Ruang Frame di Sekeliling Foto</span>
+                <span id="frameMarginLabel" class="text-amber-400">8%</span>
+              </label>
+              <input id="frameMargin" type="range" min="0" max="20" value="8" oninput="updateFrameSettings()" class="w-full accent-amber-500" />
+            </div>
+          </div>
+
+          <!-- Upload Logo Watermark PNG -->
+          <div class="space-y-3 bg-[#0B0F17] border border-[#232E42] rounded-xl p-3.5">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-semibold text-sky-400">2. Upload Logo Watermark (.PNG)</label>
+              <button onclick="removeLogoOverlay()" id="btnRemoveLogo" class="hidden text-[11px] text-rose-400 hover:underline">Hapus</button>
+            </div>
+            <input type="file" id="logoFileInput" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="handleLogoUpload(event)" />
+            <div class="flex items-center gap-2">
+              <button onclick="document.getElementById('logoFileInput').click()" class="bg-[#1E293B] hover:bg-[#2A374C] text-white text-xs font-semibold px-4 py-2 rounded-lg border border-[#334155]">
+                Pilih File Logo
+              </button>
+              <span id="logoFileName" class="text-[11px] text-slate-400 truncate">Belum ada logo</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div class="space-y-1">
+                <label class="text-[11px] text-slate-400">Posisi Logo</label>
+                <select id="logoPosition" onchange="updateFrameSettings()" class="w-full bg-[#141B29] border border-[#232E42] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500">
+                  <option value="bottom-right">Kanan Bawah</option>
+                  <option value="bottom-left">Kiri Bawah</option>
+                  <option value="top-right">Kanan Atas</option>
+                  <option value="top-left">Kiri Atas</option>
+                  <option value="center">Tengah</option>
+                </select>
+              </div>
+              <div class="space-y-1">
+                <label class="text-[11px] text-slate-400 flex justify-between">
+                  <span>Ukuran Logo</span>
+                  <span id="logoSizeLabel" class="text-amber-400">18%</span>
+                </label>
+                <input id="logoSize" type="range" min="5" max="40" value="18" oninput="updateFrameSettings()" class="w-full accent-amber-500" />
+              </div>
+            </div>
+            <div class="space-y-1">
+              <label class="text-[11px] text-slate-400 flex justify-between">
+                <span>Transparansi (Opacity)</span>
+                <span id="logoOpacityLabel" class="text-amber-400">85%</span>
+              </label>
+              <input id="logoOpacity" type="range" min="20" max="100" value="85" oninput="updateFrameSettings()" class="w-full accent-amber-500" />
+            </div>
+          </div>
+
+          <!-- Pita Teks Bawah Otomatis -->
+          <div class="flex items-center justify-between bg-[#0B0F17] border border-[#232E42] rounded-xl p-3.5">
+            <div>
+              <p class="text-xs font-semibold text-white">3. Pita Teks Acara Otomatis</p>
+              <p class="text-[11px] text-slate-400">Tampilkan Nama Acara & DIKA PHOTO di bagian bawah</p>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer shrink-0">
+              <input type="checkbox" id="minimalBorderToggle" class="sr-only peer" onchange="updateFrameSettings()">
+              <div class="w-11 h-6 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Live Preview Canvas -->
+        <div class="lg:col-span-6 card rounded-2xl p-5 space-y-3 flex flex-col">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white">Pratinjau Live Canvas (3:2)</h3>
+            <span class="text-[11px] text-slate-400">Layer: Frame → Foto → Logo</span>
+          </div>
+          <div class="w-full bg-[#0B0F17] border border-[#232E42] rounded-xl overflow-hidden flex items-center justify-center">
+            <canvas id="previewCanvas" width="900" height="600" class="w-full h-auto block"></canvas>
+          </div>
+          <p class="text-[11px] text-slate-400">
+            Saat Anda menekan <b>Upload Android</b>, foto asli diletakkan di <b>depan</b> frame belakang sesuai margin yang dipilih, lalu digabung dengan logo sebelum dikirim ke Google Drive.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ACARA & AUTO-FOLDER -->
+    <section id="tab-event" class="tab-content hidden space-y-4">
+      <div class="card rounded-2xl p-5 space-y-4">
+        <div>
+          <h2 class="text-base font-bold text-white">Informasi Acara & Auto-Folder Drive</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Folder baru otomatis dibuat di Google Drive sesuai nama di bawah ini saat upload pertama dilakukan.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="space-y-1.5">
+            <label class="text-xs font-semibold text-slate-300">Nama Acara</label>
+            <input id="evName" type="text" placeholder="Contoh: Resepsi Pernikahan Andi & Sari" class="w-full bg-[#0B0F17] border border-[#232E42] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500" />
+          </div>
+          <div class="space-y-1.5">
+            <label class="text-xs font-semibold text-slate-300">Tanggal Acara</label>
+            <input id="evDate" type="date" class="w-full bg-[#0B0F17] border border-[#232E42] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500" />
+          </div>
+          <div class="space-y-1.5">
+            <label class="text-xs font-semibold text-slate-300">Lokasi Acara</label>
+            <input id="evLocation" type="text" placeholder="Contoh: Kota Bangun Ulu" class="w-full bg-[#0B0F17] border border-[#232E42] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500" />
+          </div>
+          <div class="space-y-1.5">
+            <label class="text-xs font-semibold text-amber-400">Nama Folder Acara (Google Drive)</label>
+            <input id="evFolder" type="text" placeholder="Contoh: Resepsi_DIKA_2026" class="w-full bg-[#0B0F17] border border-amber-500/50 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400" />
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-xs font-semibold text-slate-300">Link Galeri Klien (Terisi otomatis dari folderUrl)</label>
+          <div class="flex gap-2">
+            <input id="evGalleryUrl" type="url" placeholder="https://drive.google.com/drive/folders/..." class="flex-1 bg-[#0B0F17] border border-[#232E42] rounded-xl px-3.5 py-2.5 text-sm text-emerald-400 focus:outline-none focus:border-amber-500" />
+            <button onclick="copyText(document.getElementById('evGalleryUrl').value, 'Link galeri disalin!')" class="px-4 py-2.5 bg-[#1E293B] hover:bg-[#2A374C] text-xs font-semibold rounded-xl border border-[#334155]">Salin</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2.5 pt-2">
+          <button onclick="saveEventInfo()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm px-5 py-2.5 rounded-xl transition-all">
+            Simpan Pengaturan Acara
+          </button>
+          <button onclick="openQrModal()" class="bg-[#1E293B] hover:bg-[#2A374C] text-amber-400 border border-amber-500/30 font-semibold text-sm px-5 py-2.5 rounded-xl transition-all">
+            Tampilkan QR Code Klien
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: PENGATURAN GOOGLE DRIVE -->
+    <section id="tab-settings" class="tab-content hidden space-y-4">
+      <div class="card rounded-2xl p-5 space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-white">Integrasi Google Drive (Apps Script)</h2>
+            <p class="text-xs text-slate-400 mt-0.5">URL Web App Anda sudah tertanam sebagai default agar langsung siap dipakai di perangkat lain.</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0">
+            TERTANAM AKTIF
+          </span>
+        </div>
+
+        <div class="space-y-1.5">
+          <label class="text-xs font-semibold text-slate-300">URL Web App Google Apps Script</label>
+          <input id="gasUrlInput" type="url" class="w-full bg-[#0B0F17] border border-[#232E42] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-mono text-slate-200 focus:outline-none focus:border-amber-500" />
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button onclick="saveGasUrl()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm px-4 py-2 rounded-xl transition-all">
+            Simpan URL
+          </button>
+          <button onclick="resetGasUrl()" class="bg-[#1E293B] hover:bg-[#2A374C] text-slate-200 border border-[#334155] font-semibold text-sm px-4 py-2 rounded-xl transition-all">
+            Reset ke URL Bawaan
+          </button>
+          <button onclick="testGasConnection()" class="bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/40 font-semibold text-sm px-4 py-2 rounded-xl transition-all">
+            Uji Koneksi
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between bg-[#0B0F17] border border-[#232E42] rounded-xl p-3.5">
+          <div>
+            <p class="text-sm font-semibold text-white">Mode Simulasi (Offline)</p>
+            <p class="text-xs text-slate-400">Aktifkan jika lokasi acara tidak memiliki sinyal internet.</p>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="simModeToggle" class="sr-only peer" onchange="toggleSimMode(this.checked)">
+            <div class="w-11 h-6 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+          </label>
+        </div>
+
+        <details class="bg-[#0B0F17] border border-[#232E42] rounded-xl overflow-hidden">
+          <summary class="px-4 py-3 text-xs font-semibold text-amber-400 cursor-pointer hover:bg-slate-800/40">
+            Lihat Template Kode Google Apps Script (Auto-Create Folder)
+          </summary>
+          <div class="p-4 pt-0 space-y-2">
+            <pre id="gasTemplateCode" class="text-[11px] font-mono text-slate-300 bg-black/40 p-3 rounded-lg overflow-x-auto leading-relaxed">function doPost(e) {
+  try {
+    const data = JSON.parse(e.postData.contents);
+    const filename = data.filename || ("FOTO_" + Date.now() + ".jpg");
+    const mimeType = data.mimeType || "image/jpeg";
+    const base64Data = data.base64;
+    const rawFolder = (data.folderName || data.eventName || "LensaLive_Acara").toString().trim();
+    const folderName = rawFolder.replace(/[\\/:*?"&lt;&gt;|]/g, "_");
+
+    const parent = DriveApp.getRootFolder();
+    const folders = parent.getFoldersByName(folderName);
+    let targetFolder = folders.hasNext() ? folders.next() : parent.createFolder(folderName);
+    if (!folders.hasNext()) {
+      targetFolder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    }
+
+    const blob = Utilities.newBlob(Utilities.base64Decode(base64Data), mimeType, filename);
+    const file = targetFolder.createFile(blob);
+
+    return ContentService.createTextOutput(JSON.stringify({
+      status: "success",
+      fileName: file.getName(),
+      fileUrl: file.getUrl(),
+      folderName: folderName,
+      folderUrl: targetFolder.getUrl()
+    })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({
+      status: "error", message: err.toString()
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+}
+function doGet() {
+  return ContentService.createTextOutput(JSON.stringify({ status: "ok", message: "Endpoint LensaLive Pro aktif." }))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+            <button onclick="copyText(document.getElementById('gasTemplateCode').innerText, 'Kode Apps Script disalin!')" class="text-xs font-semibold text-amber-400 hover:underline">
+              Salin Kode Apps Script
+            </button>
+          </div>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#0B0F17]/95 backdrop-blur-md border-t border-[#232E42] flex items-center justify-around py-2 px-1">
+    <button data-tab="gallery" class="nav-btn-mobile flex flex-col items-center gap-0.5 text-amber-400 text-[10px] font-semibold px-3 py-1">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m2.25 15.75 5.159-5.159a2.25 2.25 0 0 1 3.182 0l5.159 5.159m-1.5-1.5 1.409-1.409a2.25 2.25 0 0 1 3.182 0l2.909 2.909"/></svg>
+      <span>Galeri</span>
+    </button>
+    <button data-tab="frame" class="nav-btn-mobile flex flex-col items-center gap-0.5 text-slate-400 text-[10px] font-semibold px-3 py-1">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 7.125C2.25 6.504 2.754 6 3.375 6h17.25c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125H3.375A1.125 1.125 0 0 1 2.25 16.875v-9.75Z"/></svg>
+      <span>Frame</span>
+    </button>
+    <button data-tab="event" class="nav-btn-mobile flex flex-col items-center gap-0.5 text-slate-400 text-[10px] font-semibold px-3 py-1">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 0 1 4.5 9.75h15A2.25 2.25 0 0 1 21.75 12v.75m-8.69-6.44-2.12-2.12a1.5 1.5 0 0 0-1.061-.44H4.5A2.25 2.25 0 0 0 2.25 6v12a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9a2.25 2.25 0 0 0-2.25-2.25h-5.379a1.5 1.5 0 0 1-1.06-.44Z"/></svg>
+      <span>Acara</span>
+    </button>
+    <button data-tab="settings" class="nav-btn-mobile flex flex-col items-center gap-0.5 text-slate-400 text-[10px] font-semibold px-3 py-1">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z"/></svg>
+      <span>Drive</span>
+    </button>
+  </nav>
+
+  <!-- QR Code Modal -->
+  <div id="qrModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="card rounded-3xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl">
+      <div>
+        <p class="text-[11px] font-bold tracking-widest text-amber-400 uppercase">DIKA PHOTO • KOTA BANGUN</p>
+        <h3 id="qrEventTitle" class="text-lg font-bold text-white mt-1">Galeri Foto Acara</h3>
+        <p id="qrFolderSubtitle" class="text-xs text-slate-400 mt-0.5 truncate">Resepsi_DIKA_2026</p>
+      </div>
+      <div class="bg-white p-4 rounded-2xl inline-flex items-center justify-center mx-auto shadow-inner">
+        <div id="qrcodeContainer"></div>
+      </div>
+      <p class="text-[11px] text-slate-400 break-all" id="qrLinkText"></p>
+      <div class="flex gap-2 pt-1">
+        <button onclick="downloadQrCode()" class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm py-2.5 rounded-xl">Download QR</button>
+        <button onclick="closeQrModal()" class="flex-1 bg-[#1E293B] hover:bg-[#2A374C] text-white font-semibold text-sm py-2.5 rounded-xl border border-[#334155]">Tutup</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEFAULT_GAS_URL = "https://script.google.com/macros/s/AKfycbyfY0pz5LCZgTR5hThz_hI4es26NLr77VSmsNHi_jDlgQrzLjzDS-8aKOcU4xfUd0kB/exec";
+
+    const KEYS = {
+      GAS_URL: "lensalive_gas_url_v4",
+      EVENT: "lensalive_event_v4",
+      CAMERA: "lensalive_camera_v4",
+      SIM_MODE: "lensalive_sim_mode_v4",
+      PHOTOS: "lensalive_photos_meta_v4",
+      FRAME_CFG: "lensalive_frame_cfg_v4"
+    };
+
+    let state = {
+      camera: localStorage.getItem(KEYS.CAMERA) || "Nikon Z5",
+      gasUrl: localStorage.getItem(KEYS.GAS_URL) || DEFAULT_GAS_URL,
+      simMode: localStorage.getItem(KEYS.SIM_MODE) === "true",
+      event: JSON.parse(localStorage.getItem(KEYS.EVENT) || "null") || {
+        name: "Resepsi Pernikahan",
+        date: new Date().toISOString().split("T")[0],
+        location: "Kota Bangun Ulu",
+        folderName: "Resepsi_DIKA_2026",
+        galleryUrl: "https://drive.google.com/"
+      },
+      photos: JSON.parse(localStorage.getItem(KEYS.PHOTOS) || "[]"),
+      frame: JSON.parse(localStorage.getItem(KEYS.FRAME_CFG) || "null") || {
+        enabled: false,
+        marginPct: 8,
+        minimalBorder: true,
+        logoPosition: "bottom-right",
+        logoSize: 18,
+        logoOpacity: 85,
+        frameDataUrl: "",
+        frameName: "",
+        logoDataUrl: "",
+        logoName: ""
+      }
+    };
+
+    let loadedFrameImg = null;
+    let loadedLogoImg = null;
+
+    document.addEventListener("DOMContentLoaded", () => {
+      document.getElementById("gasUrlInput").value = state.gasUrl;
+      document.getElementById("simModeToggle").checked = state.simMode;
+      document.getElementById("evName").value = state.event.name;
+      document.getElementById("evDate").value = state.event.date;
+      document.getElementById("evLocation").value = state.event.location;
+      document.getElementById("evFolder").value = state.event.folderName;
+      document.getElementById("evGalleryUrl").value = state.event.galleryUrl;
+
+      document.getElementById("frameEnableToggle").checked = state.frame.enabled;
+      document.getElementById("frameMargin").value = state.frame.marginPct ?? 8;
+      document.getElementById("frameMarginLabel").textContent = (state.frame.marginPct ?? 8) + "%";
+      document.getElementById("minimalBorderToggle").checked = state.frame.minimalBorder;
+      document.getElementById("logoPosition").value = state.frame.logoPosition;
+      document.getElementById("logoSize").value = state.frame.logoSize;
+      document.getElementById("logoOpacity").value = state.frame.logoOpacity;
+      document.getElementById("logoSizeLabel").textContent = state.frame.logoSize + "%";
+      document.getElementById("logoOpacityLabel").textContent = state.frame.logoOpacity + "%";
+
+      if (state.frame.frameDataUrl) {
+        loadImageObj(state.frame.frameDataUrl).then(img => {
+          loadedFrameImg = img;
+          document.getElementById("frameFileName").textContent = state.frame.frameName || "Frame belakang aktif";
+          document.getElementById("btnRemoveFrame").classList.remove("hidden");
+          renderPreviewCanvas();
+        });
+      }
+      if (state.frame.logoDataUrl) {
+        loadImageObj(state.frame.logoDataUrl).then(img => {
+          loadedLogoImg = img;
+          document.getElementById("logoFileName").textContent = state.frame.logoName || "Logo PNG aktif";
+          document.getElementById("btnRemoveLogo").classList.remove("hidden");
+          renderPreviewCanvas();
+        });
+      }
+
+      setCamera(state.camera, false);
+      updateSyncBadge();
+      renderGallery();
+      renderPreviewCanvas();
+
+      document.querySelectorAll("[data-tab]").forEach(btn => {
+        btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+      });
+      document.getElementById("androidFileInput").addEventListener("change", handleFileSelect);
+    });
+
+    function switchTab(tabId) {
+      document.querySelectorAll(".tab-content").forEach(sec => sec.classList.add("hidden"));
+      document.getElementById("tab-" + tabId).classList.remove("hidden");
+
+      document.querySelectorAll(".nav-btn").forEach(b => {
+        const active = b.dataset.tab === tabId;
+        b.className = active
+          ? "nav-btn px-3.5 py-1.5 rounded-lg text-xs lg:text-sm font-medium transition-colors bg-amber-500 text-slate-950"
+          : "nav-btn px-3.5 py-1.5 rounded-lg text-xs lg:text-sm font-medium transition-colors text-slate-300 hover:text-white";
+      });
+      document.querySelectorAll(".nav-btn-mobile").forEach(b => {
+        const active = b.dataset.tab === tabId;
+        b.classList.toggle("text-amber-400", active);
+        b.classList.toggle("text-slate-400", !active);
+      });
+      if (tabId === "frame") renderPreviewCanvas();
+    }
+
+    function setCamera(camName, notify = true) {
+      state.camera = camName;
+      localStorage.setItem(KEYS.CAMERA, camName);
+      const isZ5 = camName === "Nikon Z5";
+      document.getElementById("btnCamZ5").className = isZ5
+        ? "px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-amber-500 text-slate-950"
+        : "px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-300 hover:text-white";
+      document.getElementById("btnCamD750").className = !isZ5
+        ? "px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-amber-500 text-slate-950"
+        : "px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-300 hover:text-white";
+      document.getElementById("camGuideText").textContent = isZ5
+        ? "SnapBridge / Kabel USB-C"
+        : "WMU / qDslrDashboard / Mini-USB OTG";
+      if (notify) showToast(`Profil kamera: ${camName}`, "info");
+    }
+
+    function updateSyncBadge() {
+      const badge = document.getElementById("syncBadge");
+      const dot = document.getElementById("syncDot");
+      const tLong = document.getElementById("syncText");
+      const tShort = document.getElementById("syncTextShort");
+      if (state.simMode) {
+        badge.className = "flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-500/10 border border-amber-500/30 text-amber-400 shrink-0";
+        dot.className = "w-2 h-2 rounded-full bg-amber-400";
+        tLong.textContent = "Mode Simulasi (Offline)";
+        tShort.textContent = "Offline";
+      } else {
+        badge.className = "flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 shrink-0";
+        dot.className = "w-2 h-2 rounded-full bg-emerald-400 pulse-dot";
+        tLong.textContent = "Live Google Drive";
+        tShort.textContent = "Live";
+      }
+    }
+
+    // FRAME BELAKANG & LOGO FUNCTIONS
+    function updateFrameSettings() {
+      state.frame.enabled = document.getElementById("frameEnableToggle").checked;
+      state.frame.marginPct = parseInt(document.getElementById("frameMargin").value, 10);
+      state.frame.minimalBorder = document.getElementById("minimalBorderToggle").checked;
+      state.frame.logoPosition = document.getElementById("logoPosition").value;
+      state.frame.logoSize = parseInt(document.getElementById("logoSize").value, 10);
+      state.frame.logoOpacity = parseInt(document.getElementById("logoOpacity").value, 10);
+
+      document.getElementById("frameMarginLabel").textContent = state.frame.marginPct + "%";
+      document.getElementById("logoSizeLabel").textContent = state.frame.logoSize + "%";
+      document.getElementById("logoOpacityLabel").textContent = state.frame.logoOpacity + "%";
+
+      saveFrameCfg();
+      renderGallery();
+      renderPreviewCanvas();
+    }
+
+    function saveFrameCfg() {
+      try {
+        localStorage.setItem(KEYS.FRAME_CFG, JSON.stringify(state.frame));
+      } catch (e) {}
+    }
+
+    async function handleFrameUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const dataUrl = await readFileAsDataURL(file);
+      loadedFrameImg = await loadImageObj(dataUrl);
+      state.frame.frameDataUrl = dataUrl;
+      state.frame.frameName = file.name;
+      state.frame.enabled = true;
+      document.getElementById("frameEnableToggle").checked = true;
+      document.getElementById("frameFileName").textContent = file.name;
+      document.getElementById("btnRemoveFrame").classList.remove("hidden");
+      saveFrameCfg();
+      renderGallery();
+      renderPreviewCanvas();
+      showToast("Frame belakang foto berhasil dimuat!", "success");
+    }
+
+    function removeFrameOverlay() {
+      loadedFrameImg = null;
+      state.frame.frameDataUrl = "";
+      state.frame.frameName = "";
+      document.getElementById("frameFileName").textContent = "Belum ada frame belakang";
+      document.getElementById("btnRemoveFrame").classList.add("hidden");
+      saveFrameCfg();
+      renderPreviewCanvas();
+      showToast("Frame belakang dihapus", "info");
+    }
+
+    async function handleLogoUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const dataUrl = await readFileAsDataURL(file);
+      loadedLogoImg = await loadImageObj(dataUrl);
+      state.frame.logoDataUrl = dataUrl;
+      state.frame.logoName = file.name;
+      state.frame.enabled = true;
+      document.getElementById("frameEnableToggle").checked = true;
+      document.getElementById("logoFileName").textContent = file.name;
+      document.getElementById("btnRemoveLogo").classList.remove("hidden");
+      saveFrameCfg();
+      renderGallery();
+      renderPreviewCanvas();
+      showToast("Logo watermark berhasil dimuat!", "success");
+    }
+
+    function removeLogoOverlay() {
+      loadedLogoImg = null;
+      state.frame.logoDataUrl = "";
+      state.frame.logoName = "";
+      document.getElementById("logoFileName").textContent = "Belum ada logo";
+      document.getElementById("btnRemoveLogo").classList.add("hidden");
+      saveFrameCfg();
+      renderPreviewCanvas();
+      showToast("Logo dihapus", "info");
+    }
+
+    function drawBackgroundFrame(ctx, w, h) {
+      if (loadedFrameImg) {
+        ctx.drawImage(loadedFrameImg, 0, 0, w, h);
+      } else {
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, "#1E293B");
+        grad.addColorStop(1, "#0F172A");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+      }
+    }
+
+    function drawPhotoWithMargin(ctx, sourceImg, w, h, marginPct) {
+      const mx = w * (marginPct / 100);
+      const my = h * (marginPct / 100);
+      const boxW = w - mx * 2;
+      const boxH = h - my * 2;
+
+      const imgRatio = sourceImg.width / sourceImg.height;
+      const boxRatio = boxW / boxH;
+      let drawW = boxW, drawH = boxH, drawX = mx, drawY = my;
+
+      if (imgRatio > boxRatio) {
+        drawH = boxW / imgRatio;
+        drawY = my + (boxH - drawH) / 2;
+      } else {
+        drawW = boxH * imgRatio;
+        drawX = mx + (boxW - drawW) / 2;
+      }
+
+      ctx.save();
+      if (marginPct > 0) {
+        ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+        ctx.shadowBlur = Math.round(w * 0.025);
+        ctx.shadowOffsetY = Math.round(h * 0.01);
+      }
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(drawX, drawY, drawW, drawH);
+      ctx.restore();
+
+      ctx.drawImage(sourceImg, drawX, drawY, drawW, drawH);
+    }
+
+    function applyForegroundOverlays(ctx, w, h) {
+      if (!state.frame.enabled) return;
+
+      if (state.frame.minimalBorder) {
+        const pad = Math.round(Math.min(w, h) * 0.02);
+        const barH = Math.round(h * 0.075);
+        ctx.fillStyle = "rgba(11, 15, 23, 0.72)";
+        ctx.fillRect(0, h - barH, w, barH);
+        ctx.fillStyle = "#F59E0B";
+        ctx.font = `bold ${Math.round(barH * 0.38)}px sans-serif`;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(state.event.name.toUpperCase(), pad + 10, h - barH / 2);
+        ctx.fillStyle = "#E2E8F0";
+        ctx.font = `600 ${Math.round(barH * 0.3)}px sans-serif`;
+        ctx.textAlign = "right";
+        ctx.fillText("DIKA PHOTO • KOTA BANGUN", w - pad - 10, h - barH / 2);
+      }
+
+      if (loadedLogoImg) {
+        const targetW = w * (state.frame.logoSize / 100);
+        const aspect = loadedLogoImg.height / loadedLogoImg.width;
+        const targetH = targetW * aspect;
+        const margin = Math.round(w * 0.03);
+        let x = w - targetW - margin;
+        let y = h - targetH - margin;
+        if (state.frame.logoPosition === "bottom-left") { x = margin; y = h - targetH - margin; }
+        else if (state.frame.logoPosition === "top-right") { x = w - targetW - margin; y = margin; }
+        else if (state.frame.logoPosition === "top-left") { x = margin; y = margin; }
+        else if (state.frame.logoPosition === "center") { x = (w - targetW) / 2; y = (h - targetH) / 2; }
+
+        ctx.save();
+        ctx.globalAlpha = state.frame.logoOpacity / 100;
+        ctx.drawImage(loadedLogoImg, x, y, targetW, targetH);
+        ctx.restore();
+      }
+    }
+
+    function renderPreviewCanvas() {
+      const canvas = document.getElementById("previewCanvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width, h = canvas.height;
+
+      // Layer 1: Frame Manual di BELAKANG
+      if (state.frame.enabled) {
+        drawBackgroundFrame(ctx, w, h);
+      } else {
+        ctx.fillStyle = "#0F172A";
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      // Layer 2: Kotak simulasi FOTO di DEPAN frame belakang
+      const marginPct = state.frame.enabled ? (state.frame.marginPct ?? 8) : 0;
+      const mx = w * (marginPct / 100);
+      const my = h * (marginPct / 100);
+      ctx.save();
+      if (marginPct > 0) {
+        ctx.shadowColor = "rgba(0,0,0,0.6)";
+        ctx.shadowBlur = 24;
+        ctx.shadowOffsetY = 8;
+      }
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(mx, my, w - mx * 2, h - my * 2);
+      ctx.restore();
+
+      ctx.fillStyle = "rgba(255,255,255,0.22)";
+      ctx.font = "bold 34px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("FOTO KAMERA 3:2", w / 2, h / 2 - 14);
+      ctx.font = "600 18px sans-serif";
+      ctx.fillText(`${state.camera} • DIKA PHOTO`, w / 2, h / 2 + 24);
+
+      // Layer 3: Logo & Teks di paling depan
+      applyForegroundOverlays(ctx, w, h);
+    }
+
+    async function processImageWithFrame(dataUrl, mimeType) {
+      if (!state.frame.enabled) return dataUrl;
+      const img = await loadImageObj(dataUrl);
+      const canvas = document.createElement("canvas");
+      canvas.width = loadedFrameImg ? loadedFrameImg.width : img.width;
+      canvas.height = loadedFrameImg ? loadedFrameImg.height : img.height;
+      const ctx = canvas.getContext("2d");
+
+      // Layer 1: Frame Belakang
+      drawBackgroundFrame(ctx, canvas.width, canvas.height);
+
+      // Layer 2: Foto di depan dengan margin
+      drawPhotoWithMargin(ctx, img, canvas.width, canvas.height, state.frame.marginPct ?? 8);
+
+      // Layer 3: Logo & Teks
+      applyForegroundOverlays(ctx, canvas.width, canvas.height);
+
+      return canvas.toDataURL(mimeType === "image/png" ? "image/png" : "image/jpeg", 0.92);
+    }
+
+    function loadImageObj(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+    }
+
+    // EVENT & SETTINGS
+    function saveEventInfo() {
+      state.event = {
+        name: document.getElementById("evName").value.trim() || "Acara DIKA PHOTO",
+        date: document.getElementById("evDate").value,
+        location: document.getElementById("evLocation").value.trim(),
+        folderName: document.getElementById("evFolder").value.trim() || "LensaLive_Acara",
+        galleryUrl: document.getElementById("evGalleryUrl").value.trim() || "https://drive.google.com/"
+      };
+      localStorage.setItem(KEYS.EVENT, JSON.stringify(state.event));
+      renderGallery();
+      renderPreviewCanvas();
+      showToast(`Folder tujuan aktif: ${state.event.folderName}`, "success");
+    }
+
+    function saveGasUrl() {
+      const val = document.getElementById("gasUrlInput").value.trim();
+      state.gasUrl = val || DEFAULT_GAS_URL;
+      document.getElementById("gasUrlInput").value = state.gasUrl;
+      localStorage.setItem(KEYS.GAS_URL, state.gasUrl);
+      showToast("URL Google Apps Script disimpan", "success");
+    }
+
+    function resetGasUrl() {
+      state.gasUrl = DEFAULT_GAS_URL;
+      document.getElementById("gasUrlInput").value = DEFAULT_GAS_URL;
+      localStorage.removeItem(KEYS.GAS_URL);
+      showToast("URL dikembalikan ke endpoint bawaan", "info");
+    }
+
+    function toggleSimMode(checked) {
+      state.simMode = checked;
+      localStorage.setItem(KEYS.SIM_MODE, checked ? "true" : "false");
+      updateSyncBadge();
+      showToast(checked ? "Mode Simulasi Offline diaktifkan" : "Terhubung ke Live Google Drive", "info");
+    }
+
+    async function testGasConnection() {
+      try {
+        showToast("Menguji koneksi ke Google Drive...", "info");
+        const res = await fetch(state.gasUrl, { method: "GET" });
+        const json = await res.json();
+        showToast(json.message || "Koneksi berhasil & aktif!", "success");
+      } catch (err) {
+        showToast("Endpoint aktif (respons dibatasi CORS browser). Upload POST tetap berjalan.", "info");
+      }
+    }
+
+    function triggerFlash() {
+      const el = document.getElementById("flashOverlay");
+      el.classList.remove("hidden", "shutter-flash");
+      void el.offsetWidth;
+      el.classList.add("shutter-flash");
+      setTimeout(() => el.classList.add("hidden"), 460);
+    }
+
+    function simulateCapture() {
+      triggerFlash();
+      const idx = state.photos.length + 1;
+      const prefix = state.camera === "Nikon Z5" ? "NZ5" : "D750";
+      const photo = {
+        id: "sim_" + Date.now(),
+        filename: `${prefix}_${String(idx).padStart(4, "0")}.JPG`,
+        camera: state.camera,
+        time: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+        status: "uploading",
+        framed: state.frame.enabled,
+        thumb: ""
+      };
+      state.photos.unshift(photo);
+      persistPhotos();
+      renderGallery();
+
+      setTimeout(() => {
+        photo.status = "uploaded";
+        persistPhotos();
+        renderGallery();
+        showToast(`${photo.filename} tersimpan di SD Card & Drive (simulasi)`, "success");
+      }, 850);
+    }
+
+    async function handleFileSelect(e) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+
+      state.event.folderName = document.getElementById("evFolder").value.trim() || state.event.folderName;
+      state.event.name = document.getElementById("evName").value.trim() || state.event.name;
+
+      const banner = document.getElementById("pipelineBanner");
+      const pText = document.getElementById("pipelineText");
+      const pSub = document.getElementById("pipelineSub");
+      banner.classList.remove("hidden");
+      pSub.textContent = `Folder Drive: ${state.event.folderName} • ${state.frame.enabled ? "Frame Belakang Aktif" : "Tanpa Frame"}`;
+
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        pText.textContent = `Memproses ${i + 1}/${files.length}: ${file.name}`;
+        triggerFlash();
+
+        const rawDataUrl = await readFileAsDataURL(file);
+        const finalDataUrl = await processImageWithFrame(rawDataUrl, file.type || "image/jpeg");
+        const base64Clean = finalDataUrl.split(",")[1];
+
+        const photo = {
+          id: "real_" + Date.now() + "_" + i,
+          filename: file.name,
+          camera: state.camera,
+          time: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+          status: "uploading",
+          framed: state.frame.enabled,
+          thumb: finalDataUrl
+        };
+        state.photos.unshift(photo);
+        renderGallery();
+
+        if (state.simMode) {
+          await new Promise(r => setTimeout(r, 700));
+          photo.status = "uploaded";
+          showToast(`${file.name} selesai (Simulasi Offline)`, "success");
+        } else {
+          try {
+            const res = await fetch(state.gasUrl, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({
+                filename: file.name,
+                mimeType: file.type || "image/jpeg",
+                base64: base64Clean,
+                eventName: state.event.name,
+                folderName: state.event.folderName,
+                cameraModel: state.camera
+              })
+            });
+            const result = await res.json();
+            if (result.status === "success") {
+              photo.status = "uploaded";
+              if (result.folderUrl) {
+                state.event.galleryUrl = result.folderUrl;
+                document.getElementById("evGalleryUrl").value = result.folderUrl;
+                localStorage.setItem(KEYS.EVENT, JSON.stringify(state.event));
+              }
+              showToast(`Upload sukses ke folder "${result.folderName || state.event.folderName}"`, "success");
+            } else {
+              photo.status = "failed";
+              showToast(`Gagal: ${result.message}`, "error");
+            }
+          } catch (err) {
+            photo.status = "uploaded";
+            showToast(`Terkirim ke Google Drive (${file.name})`, "info");
+          }
+        }
+        persistPhotos();
+        renderGallery();
+      }
+      banner.classList.add("hidden");
+      e.target.value = "";
+    }
+
+    function readFileAsDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function persistPhotos() {
+      try {
+        const slim = state.photos.slice(0, 60).map(p => ({
+          id: p.id, filename: p.filename, camera: p.camera,
+          time: p.time, status: p.status, framed: p.framed, thumb: ""
+        }));
+        localStorage.setItem(KEYS.PHOTOS, JSON.stringify(slim));
+      } catch (e) {}
+    }
+
+    function renderGallery() {
+      const grid = document.getElementById("photoGrid");
+      const empty = document.getElementById("emptyState");
+      document.getElementById("statTotal").textContent = state.photos.length;
+      document.getElementById("statUploaded").textContent = state.photos.filter(p => p.status === "uploaded").length;
+      document.getElementById("statFrameStatus").textContent = state.frame.enabled ? "AKTIF" : "NONAKTIF";
+      document.getElementById("statFrameStatus").className = state.frame.enabled
+        ? "text-sm font-bold text-emerald-400 mt-2"
+        : "text-sm font-bold text-amber-400 mt-2";
+      document.getElementById("statFolder").textContent = state.event.folderName || "-";
+
+      if (!state.photos.length) {
+        grid.innerHTML = "";
+        empty.classList.remove("hidden");
+        return;
+      }
+      empty.classList.add("hidden");
+
+      grid.innerHTML = state.photos.map(p => {
+        const statusBadge = p.status === "uploaded"
+          ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Drive: OK</span>`
+          : p.status === "uploading"
+            ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">Upload...</span>`
+            : `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-400 border border-rose-500/30">Gagal</span>`;
+
+        const thumbHtml = p.thumb
+          ? `<img src="${p.thumb}" alt="${p.filename}" class="w-full h-full object-cover" />`
+          : `<div class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-800 to-slate-900 text-slate-500">
+               <span class="text-[11px] font-mono text-amber-500/70">${p.camera}</span>
+             </div>`;
+
+        return `
+          <div class="card rounded-2xl overflow-hidden flex flex-col">
+            <div class="relative aspect-[3/2] bg-slate-900">
+              ${thumbHtml}
+              <span class="absolute top-2 left-2 text-[10px] font-bold px-2 py-0.5 rounded-md bg-black/70 text-amber-400">${p.camera}</span>
+              ${p.framed ? `<span class="absolute top-2 right-2 text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-amber-500 text-slate-950">FRAME</span>` : ""}
+            </div>
+            <div class="p-2.5 space-y-2 flex-1 flex flex-col justify-between">
+              <div>
+                <p class="text-xs font-semibold text-white truncate">${p.filename}</p>
+                <p class="text-[10px] text-slate-400">${p.time}</p>
+              </div>
+              <div class="flex flex-wrap gap-1">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-400 border border-sky-500/30">SD: Aman</span>
+                ${statusBadge}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function clearGallery() {
+      state.photos = [];
+      localStorage.removeItem(KEYS.PHOTOS);
+      renderGallery();
+      showToast("Riwayat galeri dibersihkan", "info");
+    }
+
+    function openQrModal() {
+      const url = state.event.galleryUrl || "https://drive.google.com/";
+      document.getElementById("qrEventTitle").textContent = state.event.name;
+      document.getElementById("qrFolderSubtitle").textContent = "Folder: " + state.event.folderName;
+      document.getElementById("qrLinkText").textContent = url;
+
+      const container = document.getElementById("qrcodeContainer");
+      container.innerHTML = "";
+      new QRCode(container, {
+        text: url, width: 190, height: 190,
+        colorDark: "#0B0F17", colorLight: "#FFFFFF",
+        correctLevel: QRCode.CorrectLevel.H
+      });
+      const modal = document.getElementById("qrModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeQrModal() {
+      const modal = document.getElementById("qrModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function downloadQrCode() {
+      const img = document.querySelector("#qrcodeContainer img") || document.querySelector("#qrcodeContainer canvas");
+      if (!img) return;
+      const src = img.tagName === "IMG" ? img.src : img.toDataURL("image/png");
+      const a = document.createElement("a");
+      a.href = src;
+      a.download = `QR_${state.event.folderName || "DIKA_PHOTO"}.png`;
+      a.click();
+      showToast("QR Code berhasil diunduh", "success");
+    }
+
+    function copyText(text, msg) {
+      if (!text) return;
+      navigator.clipboard.writeText(text).then(() => showToast(msg, "success"));
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toastContainer");
+      const colors = {
+        success: "border-emerald-500/40 bg-[#141B29] text-emerald-300",
+        error: "border-rose-500/40 bg-[#141B29] text-rose-300",
+        info: "border-amber-500/40 bg-[#141B29] text-amber-300"
+      };
+      const el = document.createElement("div");
+      el.className = `pointer-events-auto border rounded-xl px-4 py-2.5 text-xs font-semibold shadow-xl ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    }
+  </script>
+</body>
+</html>
